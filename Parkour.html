@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parkour Infinito</title>
+<style>
+    body, html {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        touch-action: none;
+        background: #87CEEB;
+    }
+    canvas {
+        display: block;
+        background: #87CEEB;
+    }
+    #joystick {
+        position: absolute;
+        bottom: 50px;
+        left: 50px;
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        background: rgba(0,0,0,0.3);
+        touch-action: none;
+    }
+    #stick {
+        position: absolute;
+        width: 60px;
+        height: 60px;
+        border-radius: 50%;
+        background: rgba(0,0,0,0.5);
+        left: 30px;
+        top: 30px;
+    }
+    #jumpButton {
+        position: absolute;
+        bottom: 50px;
+        right: 50px;
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background: rgba(255,0,0,0.5);
+        font-size: 24px;
+        color: white;
+        text-align: center;
+        line-height: 80px;
+        user-select: none;
+    }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="joystick"><div id="stick"></div></div>
+<div id="jumpButton">▲</div>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player = {
+    x: 100,
+    y: canvas.height - 150,
+    width: 50,
+    height: 50,
+    color: 'red',
+    vy: 0,
+    onGround: false
+};
+
+let gravity = 0.8;
+let speed = 5;
+
+let platforms = [];
+
+function createPlatform(x, y, width, height) {
+    platforms.push({x, y, width, height});
+}
+
+function generatePlatforms() {
+    let lastX = 0;
+    for (let i = 0; i < 50; i++) {
+        let width = Math.random() * 100 + 50;
+        let gap = Math.random() * 100 + 50;
+        let height = 20;
+        let y = canvas.height - (Math.random() * 200 + 100);
+        createPlatform(lastX + gap, y, width, height);
+        lastX += gap + width;
+    }
+}
+
+generatePlatforms();
+
+let moveX = 0;
+
+// Joystick
+const joystick = document.getElementById('joystick');
+const stick = document.getElementById('stick');
+let joystickActive = false;
+let startX, startY;
+
+joystick.addEventListener('touchstart', e => {
+    joystickActive = true;
+    let touch = e.touches[0];
+    startX = touch.clientX;
+    startY = touch.clientY;
+});
+
+joystick.addEventListener('touchmove', e => {
+    if(!joystickActive) return;
+    let touch = e.touches[0];
+    let dx = touch.clientX - startX;
+    let dy = touch.clientY - startY;
+    let distance = Math.sqrt(dx*dx + dy*dy);
+    let maxDist = 50;
+    if(distance > maxDist){
+        dx = dx / distance * maxDist;
+        dy = dy / distance * maxDist;
+    }
+    stick.style.transform = `translate(${dx}px, ${dy}px)`;
+    moveX = dx / maxDist * speed;
+});
+
+joystick.addEventListener('touchend', e => {
+    joystickActive = false;
+    stick.style.transform = `translate(0px,0px)`;
+    moveX = 0;
+});
+
+// Jump button
+const jumpButton = document.getElementById('jumpButton');
+jumpButton.addEventListener('touchstart', () => {
+    if(player.onGround){
+        player.vy = -15;
+        player.onGround = false;
+    }
+});
+
+// Camera
+let cameraX = 0;
+
+function update() {
+    player.vy += gravity;
+    player.y += player.vy;
+    player.x += moveX;
+
+    // Ground collision
+    player.onGround = false;
+    for(let p of platforms){
+        if(player.x < p.x + p.width && player.x + player.width > p.x &&
+           player.y + player.height > p.y && player.y + player.height < p.y + p.height + player.vy){
+            player.y = p.y - player.height;
+            player.vy = 0;
+            player.onGround = true;
+        }
+    }
+
+    // Scroll camera
+    if(player.x - cameraX > canvas.width / 2){
+        cameraX = player.x - canvas.width / 2;
+    }
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Draw platforms
+    ctx.fillStyle = 'green';
+    for(let p of platforms){
+        ctx.fillRect(p.x - cameraX, p.y, p.width, p.height);
+    }
+
+    // Draw player
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x - cameraX, player.y, player.width, player.height);
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
